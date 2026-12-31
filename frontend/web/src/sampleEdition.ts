@@ -65,7 +65,7 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
   en: {
     editionBadgeLive: "Live feed",
     editionBadgeSample: "60-word edition",
-    searchPlaceholder: "Search headlines, sources, topics",
+    searchPlaceholder: "Search headlines",
     deckLabel: "Snap deck",
     broadsheetLabel: "Broadsheet",
     breakingLabel: "Breaking velocity",
@@ -103,7 +103,7 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
   hi: {
     editionBadgeLive: "लाइव फ़ीड",
     editionBadgeSample: "60-शब्द संस्करण",
-    searchPlaceholder: "हेडलाइन, स्रोत या विषय खोजें",
+    searchPlaceholder: "समाचार खोजें",
     deckLabel: "स्नैप कार्ड",
     broadsheetLabel: "ग्रिड व्यू",
     breakingLabel: "ब्रेकिंग न्यूज़",
@@ -141,7 +141,7 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
   ta: {
     editionBadgeLive: "நேரலை",
     editionBadgeSample: "60-சொல் பதிப்பு",
-    searchPlaceholder: "தலைப்பு, செய்தி மூலம் தேடுக",
+    searchPlaceholder: "செய்திகள் தேடுக",
     deckLabel: "ஸ்நாப் அட்டை",
     broadsheetLabel: "விரிவு பார்வை",
     breakingLabel: "அவசர செய்தி",
@@ -179,7 +179,7 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
   te: {
     editionBadgeLive: "లైవ్ ఫీడ్",
     editionBadgeSample: "60-పదాల ఎడిషన్",
-    searchPlaceholder: "వార్తలు, అంశాలు వెతకండి",
+    searchPlaceholder: "వార్తలు వెతకండి",
     deckLabel: "స్నాప్ కార్డ్",
     broadsheetLabel: "గ్రిడ్ వ్యూ",
     breakingLabel: "బ్రేకింగ్ న్యూస్",
@@ -217,7 +217,7 @@ export const UI_COPY: Record<LanguageCode, UiCopy> = {
   kn: {
     editionBadgeLive: "ಲೈವ್ ಫೀಡ್",
     editionBadgeSample: "60-ಪದ ಆವೃತ್ತಿ",
-    searchPlaceholder: "ಸುದ್ದಿ, ಮೂಲ ಅಥವಾ ವಿಷಯ ಹುಡುಕಿ",
+    searchPlaceholder: "ಸುದ್ದಿ ಹುಡುಕಿ",
     deckLabel: "ಸ್ನ್ಯಾಪ್ ಕಾರ್ಡ್",
     broadsheetLabel: "ಗ್ರಿಡ್ ನೋಟ",
     breakingLabel: "ಬ್ರೇಕಿಂಗ್ ನ್ಯೂಸ್",

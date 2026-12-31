@@ -366,18 +366,22 @@ export const App: React.FC = () => {
             </span>
           </div>
 
-          <div className="search-wrap">
-            <span className="search-icon">
-              <SearchIcon size={15} />
+          <div className={`search-wrap${searchInput ? " has-value" : ""}`}>
+            <span className="search-icon search-icon-left" aria-hidden="true">
+              <SearchIcon size={14} />
             </span>
             <input
               type="search"
               className="search-input"
               aria-label={copy.searchPlaceholder}
-              placeholder={copy.searchPlaceholder}
+              placeholder=" "
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
             />
+            <span className="search-center-hint" aria-hidden="true">
+              <SearchIcon size={14} />
+              <span>{copy.searchPlaceholder}</span>
+            </span>
           </div>
 
           <div className="masthead-controls">

@@ -152,7 +152,7 @@ button:disabled {
   margin-inline: auto;
   padding: 14px clamp(16px, 3vw, 32px);
   display: grid;
-  grid-template-columns: 1fr minmax(220px, 360px) 1fr;
+  grid-template-columns: 1fr minmax(220px, 320px) 1fr;
   align-items: center;
   gap: 16px;
 }
@@ -189,6 +189,7 @@ button:disabled {
 .search-wrap {
   position: relative;
   inline-size: 100%;
+  max-inline-size: 320px;
   justify-self: center;
 }
 
@@ -200,12 +201,41 @@ button:disabled {
   color: var(--text-muted);
   pointer-events: none;
   display: inline-flex;
+  opacity: 0;
+  transition: opacity 120ms var(--ease);
+}
+
+.search-center-hint {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-inline: 16px;
+  color: var(--text-muted);
+  font-size: 13px;
+  pointer-events: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity 120ms var(--ease);
+}
+
+.search-wrap:focus-within .search-center-hint,
+.search-wrap.has-value .search-center-hint {
+  opacity: 0;
+}
+
+.search-wrap:focus-within .search-icon-left,
+.search-wrap.has-value .search-icon-left {
+  opacity: 1;
 }
 
 .search-input {
   inline-size: 100%;
-  block-size: 38px;
-  padding-inline: 38px 16px;
+  block-size: 36px;
+  padding-inline: 36px 14px;
   border-radius: 999px;
   border: 1px solid var(--hairline-strong);
   background: transparent;
@@ -217,7 +247,7 @@ button:disabled {
 
 .search-input:focus {
   background: var(--bg-page);
-  border-color: var(--text-muted);
+  border-color: var(--accent);
 }
 
 .search-input::placeholder {
