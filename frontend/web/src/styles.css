@@ -14,6 +14,7 @@
   --accent: #b93815;
   --accent-soft: rgba(185, 56, 21, 0.1);
   --accent-ink: #ffffff;
+  --brand-ai: #6d4aff;
 
   --font-serif: "Newsreader", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Kannada", Georgia, serif;
   --font-sans: "IBM Plex Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Kannada", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -42,6 +43,7 @@
   --accent: #e05a36;
   --accent-soft: rgba(224, 90, 54, 0.14);
   --accent-ink: #121213;
+  --brand-ai: #b598f9;
   --shadow-card: none;
 }
 
@@ -60,6 +62,7 @@
     --accent: #e05a36;
     --accent-soft: rgba(224, 90, 54, 0.14);
     --accent-ink: #121213;
+    --brand-ai: #b598f9;
     --shadow-card: none;
   }
 }
@@ -158,11 +161,16 @@ button:disabled {
 }
 
 .brand-name {
-  font-family: var(--font-serif);
-  font-size: 22px;
+  font-family: var(--font-sans);
+  font-size: 20px;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
   line-height: 1;
+  color: var(--text-primary);
+}
+
+.brand-name-ai {
+  color: var(--brand-ai);
 }
 
 .brand-edition {

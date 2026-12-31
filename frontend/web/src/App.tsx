@@ -343,7 +343,9 @@ export const App: React.FC = () => {
         <div className="masthead-inner">
           <div className="brand-lockup">
             <img src="/logo.png" alt="NewsSnap AI" className="brand-logo" width={30} height={30} />
-            <span className="brand-name">NewsSnap AI</span>
+            <span className="brand-name">
+              NewsSnap <span className="brand-name-ai">AI</span>
+            </span>
             <span className="brand-edition">
               {sourceMode === "live" ? copy.editionBadgeLive : copy.editionBadgeSample}
             </span>
