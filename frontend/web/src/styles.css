@@ -148,6 +148,15 @@ button:disabled {
   gap: 10px;
 }
 
+.brand-logo {
+  inline-size: 30px;
+  block-size: 30px;
+  border-radius: 8px;
+  object-fit: cover;
+  display: block;
+  flex-shrink: 0;
+}
+
 .brand-name {
   font-family: var(--font-serif);
   font-size: 22px;

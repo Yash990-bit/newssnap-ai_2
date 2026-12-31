@@ -10,7 +10,6 @@ import {
   HeartIcon,
   LayersIcon,
   MoonIcon,
-  NewsSnapMark,
   SearchIcon,
   ShareIcon,
   SunIcon,
@@ -343,7 +342,7 @@ export const App: React.FC = () => {
       <header className="masthead">
         <div className="masthead-inner">
           <div className="brand-lockup">
-            <NewsSnapMark size={22} />
+            <img src="/logo.png" alt="NewsSnap AI" className="brand-logo" width={30} height={30} />
             <span className="brand-name">NewsSnap AI</span>
             <span className="brand-edition">
               {sourceMode === "live" ? copy.editionBadgeLive : copy.editionBadgeSample}
