@@ -169,8 +169,9 @@ def get_feed(
             limit=50,
             db=db,
         )
-        # Store in Redis
-        set_cached_feed(cache_key, feed_items, ttl=300)
+        # Store in Redis only when non-empty so cold-boot ingest can populate right after
+        if feed_items:
+            set_cached_feed(cache_key, feed_items, ttl=300)
 
     # 5. Slice page according to offset and limit
     total_available = len(feed_items)

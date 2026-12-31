@@ -531,8 +531,10 @@ async def trigger_admin_scrape(
     db: Session = Depends(get_db),
     admin_user: User = Depends(require_admin),
 ) -> Dict[str, Any]:
-    """Admin-protected manual trigger for a scraping cycle."""
-    result = await pipeline_instance.run_scrape_cycle(db=db)
+    """Admin-protected manual trigger for live RSS + Snap ingestion."""
+    from src.scheduler.live_ingest import run_live_rss_ingest
+
+    result = await run_live_rss_ingest(db=db, max_articles=12)
     return {"status": "completed", "triggered_by": admin_user.email, "result": result}
 
 
@@ -562,8 +564,10 @@ def get_recent_articles(
 
 @router.post("/trigger-scrape")
 async def trigger_scrape(db: Session = Depends(get_db)) -> Dict[str, Any]:
-    """Manually trigger an immediate scraping cycle across all sources."""
-    result = await pipeline_instance.run_scrape_cycle(db=db)
+    """Manually trigger an immediate live RSS + Groq Snap ingestion cycle."""
+    from src.scheduler.live_ingest import run_live_rss_ingest
+
+    result = await run_live_rss_ingest(db=db, max_articles=12)
     return {"status": "completed", "result": result}
 
 

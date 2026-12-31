@@ -259,9 +259,9 @@ class SummarizerAgent:
                 {"role": "user", "content": prompt},
             ],
             temperature=0.3,
-            max_tokens=200,
+            max_tokens=600,
         )
-        return response.choices[0].message.content.strip()
+        return (response.choices[0].message.content or "").strip()
 
     def summarize(
         self,

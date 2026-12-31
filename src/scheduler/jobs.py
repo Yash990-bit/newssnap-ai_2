@@ -16,14 +16,13 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
-from src.scheduler.scrape_pipeline import pipeline_instance
-
 logger = logging.getLogger(__name__)
 
 # Global scheduler references
 _async_scheduler: Optional[AsyncIOScheduler] = None
 _bg_scheduler: Optional[BackgroundScheduler] = None
 SCRAPE_JOB_ID = "periodic_news_scrape_job"
+LIVE_INGEST_JOB_ID = "periodic_live_rss_ingest_job"
 TRENDING_JOB_ID = "periodic_trending_refresh_job"
 COLLABORATIVE_RETRAIN_JOB_ID = "periodic_collaborative_retrain_job"
 BREAKING_NEWS_JOB_ID = "periodic_breaking_news_alert_job"
@@ -31,6 +30,7 @@ DAILY_DIGEST_JOB_ID = "daily_digest_8am_ist_job"
 DATA_CLEANUP_JOB_ID = "daily_data_cleanup_3am_ist_job"
 WEEKLY_VACUUM_JOB_ID = "weekly_vacuum_analyze_job"
 DEFAULT_INTERVAL_MINUTES = 10
+DEFAULT_LIVE_INGEST_MINUTES = 15
 DEFAULT_TRENDING_INTERVAL_MINUTES = 5
 DEFAULT_RETRAIN_INTERVAL_HOURS = 6
 DEFAULT_BREAKING_CHECK_MINUTES = 5
@@ -186,7 +186,9 @@ async def _run_trending_async():
 
 
 def _run_scrape_sync():
-    """Wrapper to run async scrape pipeline inside sync/background scheduler."""
+    """Wrapper to run async live RSS ingest inside sync/background scheduler."""
+    from src.scheduler.live_ingest import run_live_rss_ingest
+
     try:
         loop = asyncio.get_event_loop()
     except RuntimeError:
@@ -194,17 +196,19 @@ def _run_scrape_sync():
         asyncio.set_event_loop(loop)
 
     if loop.is_running():
-        asyncio.create_task(pipeline_instance.run_scrape_cycle())
+        asyncio.create_task(run_live_rss_ingest(max_articles=10, min_interval_seconds=240.0))
     else:
-        loop.run_until_complete(pipeline_instance.run_scrape_cycle())
+        loop.run_until_complete(run_live_rss_ingest(max_articles=10, min_interval_seconds=240.0))
 
 
 async def _run_scrape_async():
-    """Async wrapper to run scrape pipeline in async scheduler."""
+    """Async wrapper to run lightweight live RSS + Groq ingest in async scheduler."""
+    from src.scheduler.live_ingest import run_live_rss_ingest
+
     try:
-        await pipeline_instance.run_scrape_cycle()
+        await run_live_rss_ingest(max_articles=10, min_interval_seconds=240.0)
     except Exception as e:
-        logger.error(f"Error executing scheduled scrape cycle: {e}", exc_info=True)
+        logger.error(f"Error executing scheduled live RSS ingest: {e}", exc_info=True)
 
 
 def create_scheduler(
@@ -404,6 +408,8 @@ def is_scheduler_running() -> bool:
 
 
 async def trigger_scrape_now() -> Dict[str, Any]:
-    """Manually trigger a scrape cycle immediately."""
-    logger.info("Manual scrape cycle triggered.")
-    return await pipeline_instance.run_scrape_cycle()
+    """Manually trigger an immediate live RSS + Groq ingest cycle."""
+    from src.scheduler.live_ingest import run_live_rss_ingest
+
+    logger.info("Manual live RSS ingest triggered.")
+    return await run_live_rss_ingest(max_articles=12)
