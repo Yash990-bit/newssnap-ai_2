@@ -337,23 +337,38 @@ export const App: React.FC = () => {
     );
   };
 
+  const todayWeekday = useMemo(
+    () =>
+      new Intl.DateTimeFormat(language, {
+        weekday: "long",
+      }).format(new Date()),
+    [language]
+  );
+
+  const todayDateLabel = useMemo(
+    () =>
+      new Intl.DateTimeFormat(language, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      }).format(new Date()),
+    [language]
+  );
+
   return (
     <>
       <header className="masthead">
-        <div className="masthead-inner">
+        <div className="masthead-top">
           <div className="brand-lockup">
-            <img src="/logo.png" alt="NewsSnap AI" className="brand-logo" width={30} height={30} />
+            <img src="/logo.png" alt="NewsSnap AI" className="brand-logo" width={28} height={28} />
             <span className="brand-name">
               NewsSnap <span className="brand-name-ai">AI</span>
-            </span>
-            <span className="brand-edition">
-              {sourceMode === "live" ? copy.editionBadgeLive : copy.editionBadgeSample}
             </span>
           </div>
 
           <div className="search-wrap">
             <span className="search-icon">
-              <SearchIcon />
+              <SearchIcon size={15} />
             </span>
             <input
               type="search"
@@ -366,22 +381,21 @@ export const App: React.FC = () => {
           </div>
 
           <div className="masthead-controls">
-            <div className="segmented" role="group" aria-label="Select language">
+            <select
+              className="lang-select"
+              aria-label="Select reading language"
+              value={language}
+              onChange={(e) => {
+                setLanguage(e.target.value as LanguageCode);
+                setModalStory(null);
+              }}
+            >
               {LANGUAGES.map((lang) => (
-                <button
-                  key={lang.code}
-                  type="button"
-                  className="seg-btn"
-                  aria-pressed={language === lang.code}
-                  onClick={() => {
-                    setLanguage(lang.code);
-                    setModalStory(null);
-                  }}
-                >
-                  {lang.native}
-                </button>
+                <option key={lang.code} value={lang.code}>
+                  {lang.native} · {lang.label}
+                </option>
               ))}
-            </div>
+            </select>
 
             <div className="segmented" role="group" aria-label="Reading layout">
               <button
@@ -406,39 +420,45 @@ export const App: React.FC = () => {
 
             <button
               type="button"
+              className="icon-circle-btn"
               aria-label={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
               onClick={() => setTheme((prev) => (prev === "light" ? "dark" : "light"))}
             >
-              {theme === "light" ? <MoonIcon /> : <SunIcon />}
+              {theme === "light" ? <MoonIcon size={15} /> : <SunIcon size={15} />}
             </button>
           </div>
         </div>
-      </header>
 
-      <nav className="category-strip" aria-label="News categories">
-        <div className="category-strip-inner">
-          <div className="category-list" role="group" aria-label="Filter by category">
-            {CATEGORY_SLUGS.map((slug) => (
-              <button
-                key={slug}
-                type="button"
-                className="cat-chip"
-                aria-pressed={category === slug}
-                onClick={() => setCategory(slug)}
-              >
-                {slug !== "all" && (
-                  <span
-                    className="cat-dot"
-                    style={{ background: renderCategoryColor(slug) }}
-                    aria-hidden="true"
-                  />
-                )}
-                <span>{getCategoryLabel(slug)}</span>
-              </button>
-            ))}
+        <nav className="category-strip" aria-label="News categories">
+          <div className="category-strip-inner">
+            <div className="edition-meta">
+              <span className="edition-pill">60w</span>
+              <div className="edition-date">
+                <span className="edition-day">{todayWeekday}</span>
+                <span className="edition-sub">{todayDateLabel}</span>
+              </div>
+            </div>
+
+            <div className="category-list" role="group" aria-label="Filter by category">
+              {CATEGORY_SLUGS.map((slug) => (
+                <button
+                  key={slug}
+                  type="button"
+                  className="cat-chip"
+                  aria-pressed={category === slug}
+                  onClick={() => setCategory(slug)}
+                >
+                  {getCategoryLabel(slug)}
+                </button>
+              ))}
+            </div>
+
+            <span className="edition-live-tag">
+              {sourceMode === "live" ? copy.editionBadgeLive : copy.editionBadgeSample}
+            </span>
           </div>
-        </div>
-      </nav>
+        </nav>
+      </header>
 
       <main className="reader-main">
         {breakingStory && (
