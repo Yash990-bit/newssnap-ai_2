@@ -51,7 +51,20 @@ export async function fetchLiveFeed(
   }
 
   const data = await fetchJsonWithTimeout<{
-    items?: NewsSnapItem[];
+    items?: Array<
+      Omit<NewsSnapItem, "interaction_counts"> & {
+        interaction_counts?: {
+          like?: number;
+          likes?: number;
+          bookmark?: number;
+          bookmarks?: number;
+          share?: number;
+          shares?: number;
+          comment?: number;
+          comments?: number;
+        };
+      }
+    >;
     next_cursor?: string | null;
     has_more?: boolean;
   }>(`${base}/api/feed?${params.toString()}`);
@@ -64,10 +77,10 @@ export async function fetchLiveFeed(
     items: data.items.map((item) => ({
       ...item,
       interaction_counts: {
-        like: item.interaction_counts?.like ?? 0,
-        bookmark: item.interaction_counts?.bookmark ?? 0,
-        share: item.interaction_counts?.share ?? 0,
-        comment: item.interaction_counts?.comment ?? 0,
+        like: item.interaction_counts?.likes ?? item.interaction_counts?.like ?? 0,
+        bookmark: item.interaction_counts?.bookmarks ?? item.interaction_counts?.bookmark ?? 0,
+        share: item.interaction_counts?.shares ?? item.interaction_counts?.share ?? 0,
+        comment: item.interaction_counts?.comments ?? item.interaction_counts?.comment ?? 0,
       },
     })),
     sourceMode: "live",
@@ -90,12 +103,14 @@ export async function searchLiveArticles(
   const data = await fetchJsonWithTimeout<{
     results?: Array<{
       id?: string;
+      snap_id?: string | null;
       article_id?: string;
       title?: string;
       summary?: string;
       image_url?: string | null;
       category?: string;
       source?: string;
+      source_name?: string;
       time_ago?: string;
     }>;
   }>(`${base}/api/search?${params.toString()}`);
@@ -105,13 +120,13 @@ export async function searchLiveArticles(
   }
 
   return data.results.map((r, idx) => ({
-    snap_id: r.id ?? `search-${idx}`,
+    snap_id: r.snap_id ?? r.id ?? `search-${idx}`,
     article_id: r.article_id ?? r.id ?? `search-${idx}`,
     title: r.title ?? "Untitled story",
     summary: r.summary ?? "",
     image_url: r.image_url ?? null,
     category: (r.category ?? "national").toLowerCase(),
-    source: r.source ?? "NewsSnap",
+    source: r.source_name ?? r.source ?? "NewsSnap",
     time_ago: r.time_ago ?? "Recently",
     interaction_counts: { like: 0, bookmark: 0, share: 0, comment: 0 },
   }));

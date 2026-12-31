@@ -99,6 +99,22 @@ export const CloseIcon: React.FC<IconProps> = ({ size = 16 }) => (
   </svg>
 );
 
+export const GlobeIcon: React.FC<IconProps> = ({ size = 16 }) => (
+  <svg {...iconProps(size)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3.6 9h16.8" />
+    <path d="M3.6 15h16.8" />
+    <path d="M12 3a13 13 0 0 0 0 18" />
+    <path d="M12 3a13 13 0 0 1 0 18" />
+  </svg>
+);
+
+export const CheckIcon: React.FC<IconProps> = ({ size = 14 }) => (
+  <svg {...iconProps(size)}>
+    <polyline points="20 6 9 17 4 12" />
+  </svg>
+);
+
 export const NewsSnapMark: React.FC<IconProps> = ({ size = 20 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <rect x="3" y="3" width="18" height="18" rx="4" stroke="currentColor" strokeWidth="1.6" />

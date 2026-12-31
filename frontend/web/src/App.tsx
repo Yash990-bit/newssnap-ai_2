@@ -2,11 +2,13 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { fetchLiveFeed, fetchRegisteredSources, searchLiveArticles } from "./api";
 import {
   BookmarkIcon,
+  CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
   CloseIcon,
   CommentIcon,
   DeckIcon,
+  GlobeIcon,
   HeartIcon,
   LayersIcon,
   MoonIcon,
@@ -64,7 +66,12 @@ export const App: React.FC = () => {
   const [registeredSources, setRegisteredSources] = useState<string[]>([]);
   const [modalStory, setModalStory] = useState<NewsSnapItem | null>(null);
   const [shareCopied, setShareCopied] = useState<boolean>(false);
+  const [langMenuOpen, setLangMenuOpen] = useState<boolean>(false);
+  const [searchOpen, setSearchOpen] = useState<boolean>(false);
+  const [slideDir, setSlideDir] = useState<"next" | "prev" | "fade">("fade");
   const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const langPickerRef = useRef<HTMLDivElement | null>(null);
+  const spotlightInputRef = useRef<HTMLInputElement | null>(null);
 
   const copy = UI_COPY[language] ?? UI_COPY.en;
 
@@ -90,15 +97,17 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     let cancelled = false;
+    let bootRetryTimer: number | undefined;
+    let pollTimer: number | undefined;
 
-    const load = async () => {
+    const load = async (preserveIndex = false) => {
       if (debouncedQuery) {
         const liveMatches = await searchLiveArticles(debouncedQuery, language, category);
         if (cancelled) return;
         if (liveMatches) {
           setStories(liveMatches);
           setSourceMode("live");
-          setActiveIndex(0);
+          if (!preserveIndex) setActiveIndex(0);
           return;
         }
         const q = debouncedQuery.toLowerCase();
@@ -111,41 +120,101 @@ export const App: React.FC = () => {
         );
         setStories(localMatches);
         setSourceMode("editorial_edition");
-        setActiveIndex(0);
+        if (!preserveIndex) setActiveIndex(0);
         return;
       }
 
-      const fallbackStories = getEditionStories(language, category);
-      setStories(fallbackStories);
-      setSourceMode("editorial_edition");
-      setActiveIndex(0);
+      if (!preserveIndex) {
+        const fallbackStories = getEditionStories(language, category);
+        setStories(fallbackStories);
+        setSourceMode("editorial_edition");
+        setActiveIndex(0);
+      }
 
       const live = await fetchLiveFeed(language, category);
-      if (!cancelled && live && live.items.length > 0) {
+      if (cancelled) return;
+
+      if (live && live.items.length > 0) {
         setStories(live.items);
         setSourceMode("live");
-        setActiveIndex(0);
+        if (!preserveIndex) setActiveIndex(0);
+        return;
+      }
+
+      // If backend just booted and background RSS ingest is still running, retry shortly
+      if (!preserveIndex) {
+        bootRetryTimer = window.setTimeout(async () => {
+          if (cancelled) return;
+          const retryLive = await fetchLiveFeed(language, category);
+          if (!cancelled && retryLive && retryLive.items.length > 0) {
+            setStories(retryLive.items);
+            setSourceMode("live");
+            setActiveIndex(0);
+          }
+        }, 4500);
       }
     };
 
-    void load();
+    void load(false);
+
+    if (!debouncedQuery) {
+      pollTimer = window.setInterval(() => {
+        void load(true);
+      }, 180_000);
+    }
+
     return () => {
       cancelled = true;
+      if (bootRetryTimer !== undefined) window.clearTimeout(bootRetryTimer);
+      if (pollTimer !== undefined) window.clearInterval(pollTimer);
     };
   }, [language, category, debouncedQuery]);
+
+  useEffect(() => {
+    if (!langMenuOpen) return undefined;
+    const onPointerDown = (e: PointerEvent) => {
+      if (langPickerRef.current && !langPickerRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLangMenuOpen(false);
+    };
+    window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("keydown", onEscape);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("keydown", onEscape);
+    };
+  }, [langMenuOpen]);
 
   const activeStory = stories[activeIndex] ?? stories[0] ?? null;
 
   const goPrev = useCallback(() => {
+    setSlideDir("prev");
     setActiveIndex((prev) => Math.max(0, prev - 1));
   }, []);
 
   const goNext = useCallback(() => {
+    setSlideDir("next");
     setActiveIndex((prev) => Math.min(Math.max(stories.length - 1, 0), prev + 1));
   }, [stories.length]);
 
   useEffect(() => {
-    if (viewMode !== "deck" || modalStory) return undefined;
+    if (!searchOpen) return undefined;
+    const focusTimer = window.setTimeout(() => spotlightInputRef.current?.focus(), 20);
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSearchOpen(false);
+    };
+    window.addEventListener("keydown", onEscape);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onEscape);
+    };
+  }, [searchOpen]);
+
+  useEffect(() => {
+    if (viewMode !== "deck" || modalStory || searchOpen) return undefined;
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
@@ -159,7 +228,7 @@ export const App: React.FC = () => {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [viewMode, modalStory, goNext, goPrev]);
+  }, [viewMode, modalStory, searchOpen, goNext, goPrev]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -229,7 +298,8 @@ export const App: React.FC = () => {
 
     return (
       <article
-        className="snap-card"
+        key={`${language}-${story.snap_id}`}
+        className={`snap-card anim-${slideDir}`}
         style={{ "--cat-color": catColor } as React.CSSProperties}
       >
         <div className="snap-hero">
@@ -366,47 +436,82 @@ export const App: React.FC = () => {
             </span>
           </div>
 
-          <div className={`search-wrap${searchInput ? " has-value" : ""}`}>
-            <span className="search-icon search-icon-left" aria-hidden="true">
+          <div className="search-wrap">
+            <button
+              type="button"
+              className={`search-trigger${searchInput ? " has-query" : ""}`}
+              aria-haspopup="dialog"
+              aria-expanded={searchOpen}
+              onClick={() => setSearchOpen(true)}
+            >
               <SearchIcon size={14} />
-            </span>
-            <input
-              type="search"
-              className="search-input"
-              aria-label={copy.searchPlaceholder}
-              placeholder=" "
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-            />
-            <span className="search-center-hint" aria-hidden="true">
-              <SearchIcon size={14} />
-              <span>{copy.searchPlaceholder}</span>
-            </span>
+              <span className="search-trigger-text">
+                {searchInput.trim() ? searchInput : copy.searchPlaceholder}
+              </span>
+            </button>
           </div>
 
           <div className="masthead-controls">
-            <select
-              className="lang-select"
-              aria-label="Select reading language"
-              value={language}
-              onChange={(e) => {
-                setLanguage(e.target.value as LanguageCode);
-                setModalStory(null);
-              }}
-            >
-              {LANGUAGES.map((lang) => (
-                <option key={lang.code} value={lang.code}>
-                  {lang.native} · {lang.label}
-                </option>
-              ))}
-            </select>
+            <div className="lang-picker" ref={langPickerRef}>
+              <button
+                type="button"
+                className="lang-trigger"
+                aria-haspopup="menu"
+                aria-expanded={langMenuOpen}
+                aria-label="Select reading language"
+                onClick={() => setLangMenuOpen((prev) => !prev)}
+              >
+                <GlobeIcon size={14} />
+                <span>{LANGUAGES.find((l) => l.code === language)?.native ?? "EN"}</span>
+                <ChevronDownIcon size={13} />
+              </button>
+
+              {langMenuOpen && (
+                <div className="lang-menu" role="menu" aria-label="Available languages">
+                  {LANGUAGES.map((lang) => {
+                    const selected = language === lang.code;
+                    return (
+                      <button
+                        key={lang.code}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={selected}
+                        className="lang-option"
+                        onClick={() => {
+                          setSlideDir("fade");
+                          setLanguage(lang.code);
+                          setModalStory(null);
+                          setLangMenuOpen(false);
+                        }}
+                      >
+                        <span className="lang-option-meta">
+                          <span>{lang.native}</span>
+                          <span className="lang-option-sub">{lang.label}</span>
+                        </span>
+                        {selected && <CheckIcon size={14} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
             <div className="segmented" role="group" aria-label="Reading layout">
+              <span
+                className="seg-thumb"
+                aria-hidden="true"
+                style={{
+                  transform: viewMode === "broadsheet" ? "translateX(100%)" : "translateX(0%)",
+                }}
+              />
               <button
                 type="button"
                 className="seg-btn"
                 aria-pressed={viewMode === "deck"}
-                onClick={() => setViewMode("deck")}
+                onClick={() => {
+                  setSlideDir("fade");
+                  setViewMode("deck");
+                }}
               >
                 <DeckIcon size={14} />
                 <span>{copy.deckLabel}</span>
@@ -450,7 +555,10 @@ export const App: React.FC = () => {
                   type="button"
                   className="cat-chip"
                   aria-pressed={category === slug}
-                  onClick={() => setCategory(slug)}
+                  onClick={() => {
+                    setSlideDir("fade");
+                    setCategory(slug);
+                  }}
                 >
                   {getCategoryLabel(slug)}
                 </button>
@@ -505,142 +613,164 @@ export const App: React.FC = () => {
               {copy.resetFilters}
             </button>
           </section>
-        ) : viewMode === "deck" && activeStory ? (
-          <section className="deck-layout" aria-label="Snap deck reader">
-            {renderSnapCard(activeStory)}
-
-            <aside className="deck-rail" aria-label="Edition queue">
-              <div className="rail-card">
-                <div className="rail-head">
-                  <span>{copy.upNext}</span>
-                  <span className="mono" style={{ color: "var(--text-muted)" }}>
-                    {activeIndex + 1} / {stories.length}
-                  </span>
-                </div>
-
-                <ul className="queue-list">
-                  {stories.map((item, idx) => (
-                    <li key={item.snap_id}>
-                      <button
-                        type="button"
-                        className="queue-btn"
-                        aria-current={idx === activeIndex ? "true" : undefined}
-                        onClick={() => setActiveIndex(idx)}
-                      >
-                        <span className="mono" style={{ color: "var(--text-muted)" }}>
-                          {String(idx + 1).padStart(2, "0")}
-                        </span>
-                        <span className="queue-title">{item.title}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    paddingTop: "8px",
-                    borderTop: "1px solid var(--hairline)",
-                    fontSize: "12px",
-                    color: "var(--text-muted)",
-                  }}
-                >
-                  <span>{copy.navigateSnaps}</span>
-                  <span style={{ display: "inline-flex", gap: "4px" }}>
-                    <kbd className="keycap">↑</kbd>
-                    <kbd className="keycap">↓</kbd>
-                  </span>
-                </div>
-              </div>
-
-              {registeredSources.length > 0 && (
-                <div className="rail-card">
-                  <div className="rail-head">
-                    <span>{copy.connectedSources}</span>
-                    <span className="mono" style={{ color: "var(--text-muted)" }}>
-                      {registeredSources.length}
-                    </span>
-                  </div>
-                  <div className="cluster-bar" style={{ paddingTop: 0 }}>
-                    {registeredSources.map((src) => (
-                      <span key={src} className="cluster-source">
-                        {src}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </aside>
-          </section>
         ) : (
-          <section className="broadsheet-layout" aria-label="Broadsheet edition">
-            <div className="story-grid">
-              {stories.map((story, idx) => {
-                const catColor = renderCategoryColor(story.category);
-                return (
-                  <article
-                    key={story.snap_id}
-                    className={`grid-card${idx === 0 ? " is-lead" : ""}`}
-                  >
-                    <div className="snap-meta-row">
-                      <span className="cat-pill">
-                        <span className="cat-dot" style={{ background: catColor }} aria-hidden="true" />
-                        <span>{getCategoryLabel(story.category)}</span>
-                      </span>
-                      <span className="mono">
-                        {story.source} · {story.time_ago}
-                      </span>
-                    </div>
-                    <h2>{story.title}</h2>
-                    <p>{story.summary}</p>
-                    <div className="action-group" style={{ marginTop: "auto" }}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveIndex(idx);
-                          setViewMode("deck");
-                        }}
-                      >
-                        {copy.readInDeck}
-                      </button>
-                      <button type="button" onClick={() => setModalStory(story)}>
-                        {copy.details}
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+          <div className="view-viewport">
+            <div className={`view-track${viewMode === "broadsheet" ? " is-broadsheet" : ""}`}>
+              <div
+                className={`view-pane${viewMode !== "deck" ? " is-inactive" : ""}`}
+                aria-hidden={viewMode !== "deck"}
+                {...(viewMode !== "deck" ? ({ inert: "" } as Record<string, unknown>) : {})}
+              >
+                {activeStory && (
+                  <section className="deck-layout" aria-label="Snap deck reader">
+                    {renderSnapCard(activeStory)}
 
-            <aside className="deck-rail" aria-label="Reading summary">
-              <div className="rail-card">
-                <div className="rail-head">
-                  <span>{copy.savedSnaps}</span>
-                  <span className="mono">{bookmarkedIds.size}</span>
-                </div>
-                <p style={{ margin: 0, fontSize: "13px", color: "var(--text-secondary)" }}>
-                  {copy.savedNote}
-                </p>
+                    <aside className="deck-rail" aria-label="Edition queue">
+                      <div className="rail-card">
+                        <div className="rail-head">
+                          <span>{copy.upNext}</span>
+                          <span className="mono" style={{ color: "var(--text-muted)" }}>
+                            {activeIndex + 1} / {stories.length}
+                          </span>
+                        </div>
+
+                        <ul className="queue-list">
+                          {stories.map((item, idx) => (
+                            <li key={item.snap_id}>
+                              <button
+                                type="button"
+                                className="queue-btn"
+                                aria-current={idx === activeIndex ? "true" : undefined}
+                                onClick={() => {
+                                  setSlideDir(idx >= activeIndex ? "next" : "prev");
+                                  setActiveIndex(idx);
+                                }}
+                              >
+                                <span className="mono" style={{ color: "var(--text-muted)" }}>
+                                  {String(idx + 1).padStart(2, "0")}
+                                </span>
+                                <span className="queue-title">{item.title}</span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            paddingTop: "8px",
+                            borderTop: "1px solid var(--hairline)",
+                            fontSize: "12px",
+                            color: "var(--text-muted)",
+                          }}
+                        >
+                          <span>{copy.navigateSnaps}</span>
+                          <span style={{ display: "inline-flex", gap: "4px" }}>
+                            <kbd className="keycap">↑</kbd>
+                            <kbd className="keycap">↓</kbd>
+                          </span>
+                        </div>
+                      </div>
+
+                      {registeredSources.length > 0 && (
+                        <div className="rail-card">
+                          <div className="rail-head">
+                            <span>{copy.connectedSources}</span>
+                            <span className="mono" style={{ color: "var(--text-muted)" }}>
+                              {registeredSources.length}
+                            </span>
+                          </div>
+                          <div className="cluster-bar" style={{ paddingTop: 0 }}>
+                            {registeredSources.map((src) => (
+                              <span key={src} className="cluster-source">
+                                {src}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </aside>
+                  </section>
+                )}
               </div>
-              {registeredSources.length > 0 && (
-                <div className="rail-card">
-                  <div className="rail-head">
-                    <span>{copy.connectedSources}</span>
-                    <span className="mono">{registeredSources.length}</span>
+
+              <div
+                className={`view-pane${viewMode !== "broadsheet" ? " is-inactive" : ""}`}
+                aria-hidden={viewMode !== "broadsheet"}
+                {...(viewMode !== "broadsheet" ? ({ inert: "" } as Record<string, unknown>) : {})}
+              >
+                <section className="broadsheet-layout" aria-label="Broadsheet edition">
+                  <div className="story-grid">
+                    {stories.map((story, idx) => {
+                      const catColor = renderCategoryColor(story.category);
+                      return (
+                        <article
+                          key={story.snap_id}
+                          className={`grid-card${idx === 0 ? " is-lead" : ""}`}
+                        >
+                          <div className="snap-meta-row">
+                            <span className="cat-pill">
+                              <span className="cat-dot" style={{ background: catColor }} aria-hidden="true" />
+                              <span>{getCategoryLabel(story.category)}</span>
+                            </span>
+                            <span className="mono">
+                              {story.source} · {story.time_ago}
+                            </span>
+                          </div>
+                          <h2>{story.title}</h2>
+                          <p>{story.summary}</p>
+                          <div className="action-group" style={{ marginTop: "auto" }}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSlideDir("fade");
+                                setActiveIndex(idx);
+                                setViewMode("deck");
+                              }}
+                            >
+                              {copy.readInDeck}
+                            </button>
+                            <button type="button" onClick={() => setModalStory(story)}>
+                              {copy.details}
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
-                  <div className="cluster-bar" style={{ paddingTop: 0 }}>
-                    {registeredSources.map((src) => (
-                      <span key={src} className="cluster-source">
-                        {src}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </aside>
-          </section>
+
+                  <aside className="deck-rail" aria-label="Reading summary">
+                    <div className="rail-card">
+                      <div className="rail-head">
+                        <span>{copy.savedSnaps}</span>
+                        <span className="mono">{bookmarkedIds.size}</span>
+                      </div>
+                      <p style={{ margin: 0, fontSize: "13px", color: "var(--text-secondary)" }}>
+                        {copy.savedNote}
+                      </p>
+                    </div>
+                    {registeredSources.length > 0 && (
+                      <div className="rail-card">
+                        <div className="rail-head">
+                          <span>{copy.connectedSources}</span>
+                          <span className="mono">{registeredSources.length}</span>
+                        </div>
+                        <div className="cluster-bar" style={{ paddingTop: 0 }}>
+                          {registeredSources.map((src) => (
+                            <span key={src} className="cluster-source">
+                              {src}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </aside>
+                </section>
+              </div>
+            </div>
+          </div>
         )}
       </main>
 
@@ -709,6 +839,92 @@ export const App: React.FC = () => {
           </div>
         )}
       </dialog>
+
+      {searchOpen && (
+        <>
+          <div className="search-backdrop" onClick={() => setSearchOpen(false)} aria-hidden="true" />
+          <div
+            className="search-spotlight"
+            role="search"
+            aria-label={copy.searchPlaceholder}
+          >
+            <div className="search-spotlight-head">
+              <span className="search-spotlight-icon" aria-hidden="true">
+                <SearchIcon size={16} />
+              </span>
+              <input
+                ref={spotlightInputRef}
+                type="search"
+                className="search-spotlight-input"
+                aria-label={copy.searchPlaceholder}
+                placeholder={copy.searchPlaceholder}
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    setSearchOpen(false);
+                  }
+                }}
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  className="seg-btn"
+                  onClick={() => {
+                    setSearchInput("");
+                    spotlightInputRef.current?.focus();
+                  }}
+                >
+                  {copy.resetFilters}
+                </button>
+              )}
+              <button
+                type="button"
+                className="icon-circle-btn"
+                aria-label={copy.close}
+                onClick={() => setSearchOpen(false)}
+              >
+                <CloseIcon size={14} />
+              </button>
+            </div>
+
+            <div className="search-spotlight-results">
+              {stories.length === 0 ? (
+                <div style={{ padding: "14px 12px", fontSize: "13px", color: "var(--text-muted)" }}>
+                  {copy.emptyTitle}
+                </div>
+              ) : (
+                stories.slice(0, 6).map((item, idx) => (
+                  <button
+                    key={item.snap_id}
+                    type="button"
+                    className="search-result-btn"
+                    onClick={() => {
+                      setSlideDir("fade");
+                      setActiveIndex(idx);
+                      setViewMode("deck");
+                      setSearchOpen(false);
+                    }}
+                  >
+                    <span className="search-result-title">{item.title}</span>
+                    <span className="search-result-meta">
+                      {getCategoryLabel(item.category)} · {item.source}
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+
+            <div className="search-spotlight-foot">
+              <span>{copy.upNext}</span>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                <kbd className="keycap">Enter</kbd>
+                <kbd className="keycap">Esc</kbd>
+              </span>
+            </div>
+          </div>
+        </>
+      )}
     </>
   );
 };
